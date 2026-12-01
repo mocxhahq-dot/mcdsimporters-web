@@ -36,7 +36,8 @@ function linkContact(id, value, href) {
 }
 
 linkContact("contact-email", contactEmail, `mailto:${contactEmail}`);
-linkContact("contact-phone", contactPhone, `tel:${contactPhone.replace(/[^+\d]/g, "")}`);
+const dialNumber = contactPhone.replace(/(?:;ext=|ext(?:ension)?\.?|x|#)\s*\d+\s*$/i, "").replace(/[^+\d]/g, "");
+linkContact("contact-phone", contactPhone, `tel:${dialNumber}`);
 if (streetAddress) {
   const address = document.getElementById("contact-address");
   address.textContent = streetAddress;

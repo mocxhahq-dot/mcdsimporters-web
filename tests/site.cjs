@@ -78,6 +78,22 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     });
   }
 
+  await t.test("phone links strip extensions from the dial number but still display them", async (t) => {
+    const page = await browser.newPage({ baseURL });
+    t.after(() => page.close());
+    let contactPhone;
+    await page.route("**/config.js", (route) => route.fulfill({
+      contentType: "application/javascript",
+      body: `window.MCDS_CONFIG = ${JSON.stringify({ contactEmail: "", contactPhone, streetAddress: "", formEndpoint: "" })};`,
+    }));
+    for (const extension of ["", " x123", " ext. 123", ";ext=123"]) {
+      contactPhone = `+1 (954) 555-0100${extension}`;
+      await page.goto("./");
+      const link = page.getByRole("link", { name: contactPhone, exact: true });
+      assert.equal(await link.getAttribute("href"), "tel:+19545550100");
+    }
+  });
+
   await t.test("endpoint validates fields, keeps failed requests and clears successful requests", async (t) => {
     const page = await browser.newPage({ baseURL, reducedMotion });
     t.after(() => page.close());
