@@ -26,9 +26,11 @@ The form is visibly unavailable when neither email nor endpoint is set; it does 
 
 ## Publish and connect a domain
 
-In GitHub Pages, choose **Deploy from a branch**, then **main** and **/ (root)**. The relative links work at the project URL and on a custom domain. For a custom domain, use the repository's Pages settings and follow GitHub's DNS instructions, then enable HTTPS. GitHub can create a root `CNAME` file for the verified domain; there is intentionally no placeholder file.
+Production runs on [Vercel](https://mcdsimporters-web.vercel.app/). Deploy the repository root as a static site (Framework Preset: **Other**, no build command, Output Directory: `.`). To connect a custom domain, add it in the Vercel project's **Settings → Domains** and follow the DNS instructions there.
 
-When switching from the GitHub Pages project URL to a custom domain or another host, update the absolute URLs in `index.html` (canonical URL and Open Graph URL/image), `sitemap.xml`, `robots.txt`, and `assets/capability-sheet.html`. Publish `robots.txt` at the hostname root where supported; for GitHub Pages project URLs, submit the sitemap URL directly. Regenerate the PDF if you change the capability sheet:
+GitHub Pages remains an alternative: choose **Deploy from a branch**, then **main** and **/ (root)**. Relative links support the project URL. For a custom domain on Pages, use the repository's Pages settings and follow GitHub's DNS instructions; GitHub can create a root `CNAME` file for the verified domain.
+
+When changing the production origin, update the absolute URLs in `index.html` (canonical URL and Open Graph URL/image), `sitemap.xml`, `robots.txt`, and `assets/capability-sheet.html`. Publish `robots.txt` at the hostname root where supported; for GitHub Pages project URLs, submit the sitemap URL directly. Regenerate the PDF if you change the capability sheet:
 
 ```sh
 google-chrome --headless --no-pdf-header-footer \
