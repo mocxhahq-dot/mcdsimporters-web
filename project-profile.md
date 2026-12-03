@@ -1,0 +1,9 @@
+# MCDS Importers website — project profile
+
+- **Repository:** `mocxhahq-dot/mcdsimporters-web`
+- **Production:** [mcdsimporters-web.vercel.app](https://mcdsimporters-web.vercel.app/), static HTML, CSS, and JavaScript; no build step or database.
+- **Audience:** Broward County commercial wholesale buyers, schools, government buyers, and prime contractors. MCDS Importers, Inc. is based in Cooper City, Florida.
+- **Product scope:** Core imports are janitorial and sanitation supplies and food-service disposables. Other lines are marked sourced on request. All product inquiries are quote-only.
+- **Compliance:** CAGE and UEI are available on request; Broward SBE/CBE and BCPS EDOC are pending. Do not imply registration, certification, or eligibility without verification.
+- **Wholesale requests:** `config.js` routes submissions to `mocxhahq@gmail.com` via FormSubmit. The inbox owner must complete the one-time activation before online delivery can be confirmed. Visitors can open and send an email draft if online delivery fails.
+- **Release checks:** Run the Chromium suite and record desktop (1440px) and mobile (390px) checks before merging. Verify the deployed Vercel URL after merge.

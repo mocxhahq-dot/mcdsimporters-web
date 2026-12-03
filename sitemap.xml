@@ -3,4 +3,10 @@
   <url>
     <loc>https://mcdsimporters-web.vercel.app/</loc>
   </url>
+  <url>
+    <loc>https://mcdsimporters-web.vercel.app/b2b.html</loc>
+  </url>
+  <url>
+    <loc>https://mcdsimporters-web.vercel.app/b2g.html</loc>
+  </url>
 </urlset>

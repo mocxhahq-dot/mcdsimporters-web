@@ -14,6 +14,18 @@ async function loadImages(page) {
   })));
 }
 
+async function assertComplianceBadges(page) {
+  const badges = await page.locator(".status-list .status-badge").evaluateAll((items) =>
+    Object.fromEntries(items.map((item) => [item.previousElementSibling.textContent, item.textContent])));
+  assert.deepEqual(badges, {
+    CAGE: "Available on request",
+    UEI: "Available on request",
+    "Broward County SBE": "Pending",
+    "Broward County CBE": "Pending",
+    "BCPS EDOC certification": "Pending",
+  });
+}
+
 test("catalog, contracting and request form in Chromium", async (t) => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH,
@@ -35,8 +47,8 @@ test("catalog, contracting and request form in Chromium", async (t) => {
         images.every((image) => image.currentSrc.endsWith(window.innerWidth >= 1000 && image.classList.contains("hero-image") ? "hero-warehouse.jpg" : "-768.jpg"))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(await page.locator(".catalog-grid article").count(), 6);
-      assert.equal(await page.getByText("In progress / pending", { exact: true }).count(), 2);
-      assert.ok(await page.getByRole("button", { name: "Send account request" }).isDisabled());
+      await assertComplianceBadges(page);
+      assert.ok(await page.getByRole("button", { name: "Send account request" }).isEnabled());
       if (qaDir && width !== 360) {
         const viewportName = width === 1440 ? "desktop" : "mobile";
         await page.screenshot({ path: path.join(qaDir, `mcds-${viewportName}-${width}.png`) });
@@ -78,6 +90,48 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     });
   }
 
+  for (const width of [1440, 390]) {
+    await t.test(`${width}px commercial and government capability pages and line-card download`, async (t) => {
+      const page = await browser.newPage({ baseURL, viewport: { width, height: 900 }, reducedMotion });
+      t.after(() => page.close());
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto("./");
+      const navigation = page.getByRole("navigation");
+      const menu = page.getByRole("button", { name: "Menu" });
+      if (width === 390) await menu.click();
+      await navigation.getByRole("link", { name: "Commercial" }).click();
+      assert.match(new URL(page.url()).pathname, /\/b2b\.html$/);
+      assert.ok(await page.getByRole("heading", { name: "Commercial Capability Statement" }).isVisible());
+      assert.equal(await page.locator('nav [aria-current="page"]').textContent(), "Commercial");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      if (qaDir) await page.screenshot({ path: path.join(qaDir, `b2b-${width}.png`), fullPage: true });
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("link", { name: /download the line card/i }).click(),
+      ]);
+      assert.equal(download.suggestedFilename(), "mcds-line-card.pdf");
+      const lineCard = await page.request.get("assets/mcds-line-card.pdf");
+      assert.equal(lineCard.status(), 200);
+      const content = (await lineCard.body()).toString("latin1");
+      assert.match(content, /^%PDF-/);
+      assert.equal((content.match(/\/Type\s*\/Page\b/g) || []).length, 1);
+
+      if (width === 390) await menu.click();
+      await navigation.getByRole("link", { name: "Government" }).click();
+      assert.match(new URL(page.url()).pathname, /\/b2g\.html$/);
+      assert.ok(await page.getByRole("heading", { name: "Government Capability Statement" }).isVisible());
+      assert.equal(await page.locator('nav [aria-current="page"]').textContent(), "Government");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      await assertComplianceBadges(page);
+      if (qaDir) await page.screenshot({ path: path.join(qaDir, `b2g-${width}.png`), fullPage: true });
+      await page.locator("main").getByRole("link", { name: "Request a quote" }).click();
+      assert.equal(new URL(page.url()).hash, "#quote");
+      assert.ok(await page.getByRole("button", { name: "Send account request" }).isVisible());
+      assert.deepEqual(errors, []);
+    });
+  }
+
   await t.test("discovery URLs and the capability sheet use the canonical site URL", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
@@ -92,7 +146,14 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       page.request.get("assets/mcds-capability-sheet.pdf"),
     ]);
     assert.ok((await robots.text()).split(/\r?\n/).includes(`Sitemap: ${new URL("sitemap.xml", canonical).href}`));
-    assert.ok((await sitemap.text()).includes(`<loc>${canonical.href}</loc>`));
+    const sitemapText = await sitemap.text();
+    assert.ok(sitemapText.includes(`<loc>${canonical.href}</loc>`));
+    for (const destination of ["b2b.html", "b2g.html"]) {
+      const pageUrl = new URL(destination, canonical).href;
+      assert.ok(sitemapText.includes(`<loc>${pageUrl}</loc>`));
+      await page.goto(destination);
+      assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), pageUrl);
+    }
     assert.ok((await pdf.body()).toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`));
   });
 
@@ -156,6 +217,61 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       categories: ["Food-service disposables"],
       monthlyVolume: "",
       notes: "Include case pack details.",
+    }));
+  });
+
+  await t.test("FormSubmit uses the wholesale inbox and offers a draft if delivery is refused", async (t) => {
+    const page = await browser.newPage({ baseURL, reducedMotion });
+    t.after(() => page.close());
+    await page.route("**/*", (route) => new URL(route.request().url()).origin === new URL(baseURL).origin
+      ? route.continue()
+      : route.abort());
+    const requests = [];
+    await page.route("https://formsubmit.co/ajax/mocxhahq@gmail.com", (route) => {
+      assert.equal(route.request().method(), "POST");
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 200,
+        json: requests.length === 1 ? { success: "false", message: "This form needs Activation." } : { success: "true" },
+      });
+    });
+    await page.goto("./#quote");
+    const form = page.locator("#account-form");
+    const submit = form.getByRole("button", { name: "Send account request" });
+    const company = form.getByLabel("Company / organization");
+    await company.fill("Test buyer organization");
+    await form.getByLabel("Contact name").fill("Test Buyer");
+    await form.getByLabel("Work email").fill("buyer@example.test");
+    await form.getByLabel("Organization type").selectOption("Private commercial business");
+    await form.getByRole("checkbox", { name: "Janitorial & sanitation" }).check();
+    await form.getByRole("checkbox", { name: "Food-service disposables" }).check();
+    await form.locator('[name="_honey"]').evaluate((field) => { field.value = "spam"; });
+    await submit.click();
+    assert.deepEqual(requests, []);
+    await form.locator('[name="_honey"]').evaluate((field) => { field.value = ""; });
+    await submit.click();
+    await form.getByText(/we couldn’t send your request online/i).waitFor();
+    assert.equal(await company.inputValue(), "Test buyer organization");
+    const draft = new URL(await form.getByRole("link", { name: "Open an email draft" }).getAttribute("href"));
+    assert.equal(draft.href.split("?")[0], "mailto:mocxhahq@gmail.com");
+    assert.match(draft.searchParams.get("body"), /Categories of interest: Janitorial & sanitation, Food-service disposables/);
+    await submit.click();
+    await form.getByText("Your request was sent.").waitFor();
+    assert.equal(await company.inputValue(), "");
+    assert.ok(await form.getByRole("link", { name: "Open an email draft" }).isHidden());
+    assert.deepEqual(requests, Array(2).fill({
+      company: "Test buyer organization",
+      contact: "Test Buyer",
+      email: "buyer@example.test",
+      phone: "",
+      orgType: "Private commercial business",
+      categories: "Janitorial & sanitation, Food-service disposables",
+      monthlyVolume: "",
+      notes: "",
+      _subject: "MCDS Importers wholesale account request",
+      _template: "table",
+      _honey: "",
+      _replyto: "buyer@example.test",
     }));
   });
 });

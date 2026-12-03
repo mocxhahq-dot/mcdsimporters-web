@@ -1,6 +1,6 @@
 window.MCDS_CONFIG = Object.freeze({
-  contactEmail: "",
+  contactEmail: "mocxhahq@gmail.com",
   contactPhone: "",
   streetAddress: "",
-  formEndpoint: "",
+  formEndpoint: "https://formsubmit.co/ajax/mocxhahq@gmail.com",
 });
