@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mocxhahq-dot.github.io/mcdsimporters-web/sitemap.xml
+Sitemap: https://mcdsimporters-web.vercel.app/sitemap.xml

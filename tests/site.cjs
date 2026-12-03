@@ -78,6 +78,24 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     });
   }
 
+  await t.test("discovery URLs and the capability sheet use the canonical site URL", async (t) => {
+    const page = await browser.newPage({ baseURL });
+    t.after(() => page.close());
+    await page.goto("./");
+    const canonical = new URL(await page.locator('link[rel="canonical"]').getAttribute("href"));
+    assert.equal(canonical.protocol, "https:");
+    assert.equal(await page.locator('meta[property="og:url"]').getAttribute("content"), canonical.href);
+    assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), new URL("assets/img/hero-warehouse.jpg", canonical).href);
+    const [robots, sitemap, pdf] = await Promise.all([
+      page.request.get("robots.txt"),
+      page.request.get("sitemap.xml"),
+      page.request.get("assets/mcds-capability-sheet.pdf"),
+    ]);
+    assert.ok((await robots.text()).split(/\r?\n/).includes(`Sitemap: ${new URL("sitemap.xml", canonical).href}`));
+    assert.ok((await sitemap.text()).includes(`<loc>${canonical.href}</loc>`));
+    assert.ok((await pdf.body()).toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`));
+  });
+
   await t.test("phone links strip extensions from the dial number but still display them", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
