@@ -90,7 +90,7 @@ h3 { font-size: 1.4rem; }
 
 .contracting { background: #edf1f3; }
 .contract-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
-.status-panel, .code-panel { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: clamp(1rem, 3vw, 2rem); }
+.status-panel { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: clamp(1rem, 3vw, 2rem); }
 .status-list { margin: .85rem 0 0; }
 .status-list > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .7rem; padding-block: .65rem; border-top: 1px solid var(--line); }
 .status-list dt { font-size: .94rem; font-weight: 700; }
@@ -104,14 +104,6 @@ h3 { font-size: 1.4rem; }
 .capability::after { z-index: -1; content: ""; background: linear-gradient(0deg, #0d192b 1%, #0d192bc5 43%, #0d192b12 100%); }
 .capability-body { padding: clamp(1rem, 3vw, 2rem); }
 .capability-body h3 { margin-block: .3rem .8rem; font-size: 2rem; }
-.code-panel { margin-top: 1.1rem; }
-.code-panel summary { cursor: pointer; color: var(--ink); font-size: 1.25rem; font-weight: 780; }
-.code-panel p { margin-top: .6rem; color: var(--muted); font-size: .9rem; }
-.codes { width: 100%; margin-top: 1rem; border-collapse: collapse; font-size: .9rem; }
-.codes caption { padding-bottom: .4rem; text-align: left; font-weight: 750; }
-.codes :is(td, th) { padding: .5rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.codes thead { background: #eef2f4; }
-.codes tbody td { color: var(--muted); }
 
 .quote { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: clamp(1.2rem, 5vw, 4rem); }
 .quote-intro > p:not(.eyebrow) { margin-top: 1rem; }
@@ -161,8 +153,6 @@ fieldset legend { padding-inline: .2rem; }
 }
 @media (max-width: 619px) {
   .catalog-grid, .form-grid { grid-template-columns: 1fr; }
-  .codes { font-size: .76rem; line-height: 1.45; }
-  .codes :is(td, th) { padding: .4rem .25rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

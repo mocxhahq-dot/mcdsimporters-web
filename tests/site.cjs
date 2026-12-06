@@ -18,8 +18,8 @@ async function assertComplianceBadges(page) {
   const badges = await page.locator(".status-list .status-badge").evaluateAll((items) =>
     Object.fromEntries(items.map((item) => [item.previousElementSibling.textContent, item.textContent])));
   assert.deepEqual(badges, {
-    CAGE: "Available on request",
-    UEI: "Available on request",
+    CAGE: "Pending",
+    UEI: "Pending",
     "Broward County SBE": "Pending",
     "Broward County CBE": "Pending",
     "BCPS EDOC certification": "Pending",
@@ -47,6 +47,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
         images.every((image) => image.currentSrc.endsWith(window.innerWidth >= 1000 && image.classList.contains("hero-image") ? "hero-warehouse.jpg" : "-768.jpg"))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(await page.locator(".catalog-grid article").count(), 6);
+      assert.equal(await page.locator("#contracting").getByRole("table").count(), 0);
       await assertComplianceBadges(page);
       assert.ok(await page.getByRole("button", { name: "Send account request" }).isEnabled());
       if (qaDir && width !== 360) {
@@ -125,6 +126,10 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       await assertComplianceBadges(page);
       if (qaDir) await page.screenshot({ path: path.join(qaDir, `b2g-${width}.png`), fullPage: true });
+      await page.getByRole("link", { name: "Browse supplies by category" }).click();
+      assert.equal(new URL(page.url()).hash, "#catalog");
+      assert.ok(await page.locator(".catalog-grid").isVisible());
+      await page.goBack();
       await page.locator("main").getByRole("link", { name: "Request a quote" }).click();
       assert.equal(new URL(page.url()).hash, "#quote");
       assert.ok(await page.getByRole("button", { name: "Send account request" }).isVisible());
