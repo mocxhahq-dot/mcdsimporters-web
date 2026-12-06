@@ -68,10 +68,10 @@ test("catalog, contracting and request form in Chromium", async (t) => {
         assert.equal(new URL(page.url()).hash, "#catalog");
       }
 
-      assert.ok(await page.getByRole("heading", { name: "Medical Supplies & PPE" }).isVisible());
-      await page.getByRole("link", { name: "Request a quote for medical supplies and PPE" }).click();
+      assert.ok(await page.getByRole("heading", { name: "Medical Supplies", exact: true }).isVisible());
+      await page.getByRole("link", { name: "Request a quote for medical supplies", exact: true }).click();
       assert.equal(new URL(page.url()).hash, "#quote");
-      assert.ok(await page.getByRole("checkbox", { name: "Medical Supplies & PPE" }).isChecked());
+      assert.ok(await page.getByRole("checkbox", { name: "Medical Supplies", exact: true }).isChecked());
       const optical = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Reading Glasses / Optical" }) });
       assert.match(await optical.innerText(), /\+1\.00 to \+3\.50 diopters.*Case-pack quantities quoted on request/i);
       assert.match(await optical.innerText(), /country-of-origin marking requirements/);
@@ -147,7 +147,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       const html = await response.text();
       assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft)\b|\bplaceholder\s*=|<!--/i, file);
       if (file.startsWith("assets/")) {
-        assert.match(html, /Medical Supplies &amp; PPE/, file);
+        assert.match(html, />Medical Supplies</, file);
         assert.match(html, /Reading Glasses \/ Optical/, file);
         assert.match(html, /\+1\.00 to \+3\.50 diopters/, file);
         assert.match(html, /Wholesale case-pack quantities quoted on request/, file);
@@ -295,7 +295,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     await organization.selectOption("Prime contractor");
     await form.getByRole("checkbox", { name: "Janitorial & sanitation" }).check();
     await form.getByRole("checkbox", { name: "Food-service disposables" }).check();
-    await form.getByRole("checkbox", { name: "Medical Supplies & PPE" }).check();
+    await form.getByRole("checkbox", { name: "Medical Supplies", exact: true }).check();
     await form.getByRole("checkbox", { name: "Reading Glasses / Optical" }).check();
     await form.getByLabel("Notes").fill("Agency: Broward County Public Schools; solicitation: TEST-123.");
     await form.locator('[name="_honey"]').evaluate((field) => { field.value = "spam"; });
@@ -307,7 +307,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     assert.equal(await company.inputValue(), "Test buyer organization");
     const draft = new URL(await form.getByRole("link", { name: "Open email app" }).getAttribute("href"));
     assert.equal(draft.href.split("?")[0], "mailto:mocxhahq@gmail.com");
-    assert.match(draft.searchParams.get("body"), /Categories of interest: Janitorial & sanitation, Food-service disposables, Medical Supplies & PPE, Reading Glasses \/ Optical/);
+    assert.match(draft.searchParams.get("body"), /Categories of interest: Janitorial & sanitation, Food-service disposables, Medical Supplies, Reading Glasses \/ Optical/);
     assert.match(draft.searchParams.get("body"), /Notes: Agency: Broward County Public Schools; solicitation: TEST-123\./);
     await submit.click();
     await form.getByText("Your request was sent.").waitFor();
@@ -319,7 +319,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       email: "buyer@example.test",
       phone: "",
       orgType: "Prime contractor",
-      categories: "Janitorial & sanitation, Food-service disposables, Medical Supplies & PPE, Reading Glasses / Optical",
+      categories: "Janitorial & sanitation, Food-service disposables, Medical Supplies, Reading Glasses / Optical",
       monthlyVolume: "",
       notes: "Agency: Broward County Public Schools; solicitation: TEST-123.",
       _subject: "MCDS Importers quote or wholesale account request",
