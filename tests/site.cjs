@@ -15,8 +15,9 @@ async function loadImages(page) {
 }
 
 async function assertVendorDocumentation(page) {
-  assert.ok(await page.getByRole("heading", { name: "Vendor Documentation" }).isVisible());
-  assert.ok(await page.getByText("For solicitations or vendor onboarding, contact us to request applicable CAGE, UEI, and Broward County SBE/CBE documentation.").isVisible());
+  const headline = await page.evaluate(() => window.MCDS_CONFIG.vendorDocumentation);
+  assert.match(headline, /Federal & Florida Vendor.*CAGE, UEI, and SBE\/CBE/);
+  assert.ok(await page.getByRole("heading", { name: headline, exact: true }).isVisible());
 }
 
 test("catalog, contracting and request form in Chromium", async (t) => {
@@ -42,7 +43,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.equal(await page.locator(".catalog-grid article").count(), 7);
       assert.equal(await page.locator("#contracting").getByRole("table").count(), 0);
       await assertVendorDocumentation(page);
-      assert.ok(await page.getByRole("button", { name: "Send account request" }).isEnabled());
+      assert.ok(await page.getByRole("button", { name: "Send request" }).isEnabled());
       if (qaDir && width !== 360) {
         const viewportName = width === 1440 ? "desktop" : "mobile";
         await page.screenshot({ path: path.join(qaDir, `mcds-${viewportName}-${width}.png`) });
@@ -67,9 +68,10 @@ test("catalog, contracting and request form in Chromium", async (t) => {
         assert.equal(new URL(page.url()).hash, "#catalog");
       }
 
-      await page.getByRole("link", { name: "Request a quote for medical and clinical PPE" }).click();
+      assert.ok(await page.getByRole("heading", { name: "Medical Supplies", exact: true }).isVisible());
+      await page.getByRole("link", { name: "Request a quote for medical supplies", exact: true }).click();
       assert.equal(new URL(page.url()).hash, "#quote");
-      assert.ok(await page.getByRole("checkbox", { name: "Medical & clinical PPE" }).isChecked());
+      assert.ok(await page.getByRole("checkbox", { name: "Medical Supplies", exact: true }).isChecked());
       const optical = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Reading Glasses / Optical" }) });
       assert.match(await optical.innerText(), /\+1\.00 to \+3\.50 diopters.*Case-pack quantities quoted on request/i);
       assert.match(await optical.innerText(), /country-of-origin marking requirements/);
@@ -131,7 +133,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       await page.goBack();
       await page.locator("main").getByRole("link", { name: "Request a quote" }).click();
       assert.equal(new URL(page.url()).hash, "#quote");
-      assert.ok(await page.getByRole("button", { name: "Send account request" }).isVisible());
+      assert.ok(await page.getByRole("button", { name: "Send request" }).isVisible());
       assert.deepEqual(errors, []);
     });
   }
@@ -143,14 +145,17 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       const response = await page.request.get(file);
       assert.equal(response.status(), 200, file);
       const html = await response.text();
-      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon)\b|\bplaceholder\s*=|<!--/i, file);
+      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft)\b|\bplaceholder\s*=|<!--/i, file);
       if (file.startsWith("assets/")) {
+        assert.match(html, />Medical Supplies</, file);
         assert.match(html, /Reading Glasses \/ Optical/, file);
         assert.match(html, /\+1\.00 to \+3\.50 diopters/, file);
         assert.match(html, /Wholesale case-pack quantities quoted on request/, file);
         assert.match(html, /country-of-origin marking requirements/, file);
       }
     }
+    await page.goto("assets/capability-sheet.html");
+    await assertVendorDocumentation(page);
   });
 
   await t.test("discovery URLs and the capability sheet use the canonical site URL", async (t) => {
@@ -231,7 +236,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     });
     await page.goto("./#quote");
     const form = page.locator("#account-form");
-    const submit = form.getByRole("button", { name: "Send account request" });
+    const submit = form.getByRole("button", { name: "Send request" });
     const company = form.getByLabel("Company / organization");
     await submit.click();
     assert.equal(await company.evaluate((field) => field.validity.valueMissing), true);
@@ -263,7 +268,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     }));
   });
 
-  await t.test("FormSubmit uses the wholesale inbox and offers a draft if delivery is refused", async (t) => {
+  await t.test("FormSubmit sends prime contractor quotes to the wholesale inbox and offers email if delivery is refused", async (t) => {
     const page = await browser.newPage({ baseURL, reducedMotion });
     t.after(() => page.close());
     await page.route("**/*", (route) => new URL(route.request().url()).origin === new URL(baseURL).origin
@@ -280,14 +285,19 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     });
     await page.goto("./#quote");
     const form = page.locator("#account-form");
-    const submit = form.getByRole("button", { name: "Send account request" });
+    const submit = form.getByRole("button", { name: "Send request" });
     const company = form.getByLabel("Company / organization");
     await company.fill("Test buyer organization");
     await form.getByLabel("Contact name").fill("Test Buyer");
     await form.getByLabel("Work email").fill("buyer@example.test");
-    await form.getByLabel("Organization type").selectOption("Private commercial business");
+    const organization = form.getByLabel("Organization type");
+    assert.equal(await organization.getByRole("option", { name: "Government or public agency" }).count(), 1);
+    await organization.selectOption("Prime contractor");
     await form.getByRole("checkbox", { name: "Janitorial & sanitation" }).check();
     await form.getByRole("checkbox", { name: "Food-service disposables" }).check();
+    await form.getByRole("checkbox", { name: "Medical Supplies", exact: true }).check();
+    await form.getByRole("checkbox", { name: "Reading Glasses / Optical" }).check();
+    await form.getByLabel("Notes").fill("Agency: Broward County Public Schools; solicitation: TEST-123.");
     await form.locator('[name="_honey"]').evaluate((field) => { field.value = "spam"; });
     await submit.click();
     assert.deepEqual(requests, []);
@@ -295,23 +305,24 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     await submit.click();
     await form.getByText(/we couldn’t send your request online/i).waitFor();
     assert.equal(await company.inputValue(), "Test buyer organization");
-    const draft = new URL(await form.getByRole("link", { name: "Open an email draft" }).getAttribute("href"));
+    const draft = new URL(await form.getByRole("link", { name: "Open email app" }).getAttribute("href"));
     assert.equal(draft.href.split("?")[0], "mailto:mocxhahq@gmail.com");
-    assert.match(draft.searchParams.get("body"), /Categories of interest: Janitorial & sanitation, Food-service disposables/);
+    assert.match(draft.searchParams.get("body"), /Categories of interest: Janitorial & sanitation, Food-service disposables, Medical Supplies, Reading Glasses \/ Optical/);
+    assert.match(draft.searchParams.get("body"), /Notes: Agency: Broward County Public Schools; solicitation: TEST-123\./);
     await submit.click();
     await form.getByText("Your request was sent.").waitFor();
     assert.equal(await company.inputValue(), "");
-    assert.ok(await form.getByRole("link", { name: "Open an email draft" }).isHidden());
+    assert.ok(await form.getByRole("link", { name: "Open email app" }).isHidden());
     assert.deepEqual(requests, Array(2).fill({
       company: "Test buyer organization",
       contact: "Test Buyer",
       email: "buyer@example.test",
       phone: "",
-      orgType: "Private commercial business",
-      categories: "Janitorial & sanitation, Food-service disposables",
+      orgType: "Prime contractor",
+      categories: "Janitorial & sanitation, Food-service disposables, Medical Supplies, Reading Glasses / Optical",
       monthlyVolume: "",
-      notes: "",
-      _subject: "MCDS Importers wholesale account request",
+      notes: "Agency: Broward County Public Schools; solicitation: TEST-123.",
+      _subject: "MCDS Importers quote or wholesale account request",
       _template: "table",
       _honey: "",
       _replyto: "buyer@example.test",
