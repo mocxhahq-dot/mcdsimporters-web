@@ -29,18 +29,19 @@ document.addEventListener("keydown", (event) => {
 
 function linkContact(id, value, href) {
   const target = document.getElementById(id);
-  if (!value || !target) return;
+  if (!value?.trim() || !target) return;
   const link = document.createElement("a");
   link.textContent = value;
   link.href = href;
-  target.replaceChildren(link);
+  target.append(link);
+  target.hidden = false;
 }
 
 linkContact("contact-email", contactEmail, `mailto:${contactEmail}`);
 const dialNumber = contactPhone.replace(/(?:;ext=|ext(?:ension)?\.?|x|#)\s*\d+\s*$/i, "").replace(/[^+\d]/g, "");
 linkContact("contact-phone", contactPhone, `tel:${dialNumber}`);
 const address = document.getElementById("contact-address");
-if (streetAddress && address) {
+if (streetAddress?.trim() && address) {
   address.textContent = streetAddress;
   address.hidden = false;
 }
@@ -87,8 +88,6 @@ function initAccountForm(form) {
 
   if (formEndpoint || contactEmail) {
     submitButton.disabled = false;
-  } else {
-    status.textContent = "Online requests aren’t available yet. A verified contact will be listed when requests open.";
   }
 
   function showEmailDraft(request) {

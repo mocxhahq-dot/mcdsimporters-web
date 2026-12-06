@@ -143,7 +143,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       const response = await page.request.get(file);
       assert.equal(response.status(), 200, file);
       const html = await response.text();
-      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami)\b|\bplaceholder\s*=|<!--/i, file);
+      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon)\b|\bplaceholder\s*=|<!--/i, file);
       if (file.startsWith("assets/")) {
         assert.match(html, /Reading Glasses \/ Optical/, file);
         assert.match(html, /\+1\.00 to \+3\.50 diopters/, file);
@@ -176,6 +176,28 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), pageUrl);
     }
     assert.ok((await pdf.body()).toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`));
+  });
+
+  await t.test("footer only shows configured contact details", async (t) => {
+    const page = await browser.newPage({ baseURL });
+    t.after(() => page.close());
+    const contact = { contactEmail: "", contactPhone: "", streetAddress: "", formEndpoint: "" };
+    await page.route("**/config.js", (route) => route.fulfill({
+      contentType: "application/javascript",
+      body: `window.MCDS_CONFIG = ${JSON.stringify(contact)};`,
+    }));
+    await page.goto("./");
+    for (const id of ["contact-email", "contact-phone", "contact-address"]) {
+      assert.ok(await page.locator(`#${id}`).isHidden(), id);
+    }
+    assert.equal(await page.locator("#form-status").innerText(), "");
+
+    Object.assign(contact, { contactEmail: "sales@example.test", contactPhone: "+1 (954) 555-0100", streetAddress: "123 Example St" });
+    await page.reload();
+    const footer = page.locator("footer");
+    assert.ok(await footer.getByRole("link", { name: contact.contactEmail }).isVisible());
+    assert.ok(await footer.getByRole("link", { name: contact.contactPhone }).isVisible());
+    assert.ok(await footer.getByText(contact.streetAddress).isVisible());
   });
 
   await t.test("phone links strip extensions from the dial number but still display them", async (t) => {
