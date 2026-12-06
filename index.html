@@ -123,6 +123,15 @@
             <a class="text-link" href="#quote" data-category="Office supplies" aria-label="Request a quote for office supplies">Request a quote <span aria-hidden="true">↗</span></a>
           </div>
         </article>
+        <article class="card">
+          <div class="card-body">
+            <p class="card-kicker">Wholesale case orders</p>
+            <h3>Reading Glasses / Optical</h3>
+            <p>Ready-to-wear readers in strengths from +1.00 to +3.50 diopters. Case-pack quantities quoted on request.</p>
+            <p>Imported readers are subject to U.S. country-of-origin marking requirements (19 CFR Part 134). Include any additional origin requirements in your quote request.</p>
+            <a class="text-link" href="#quote" data-category="Reading Glasses / Optical" aria-label="Request a quote for reading glasses">Request a quote <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>
       </div>
       <p class="fine-print">Product and facility imagery is AI-generated and illustrative; it does not show specific stock or company premises.</p>
       <div class="resource-links">
@@ -142,15 +151,8 @@
         </div>
         <div class="contract-grid">
           <div class="status-panel">
-            <h3>Registration &amp; certification readiness</h3>
-            <dl class="status-list">
-              <div><dt><a href="https://sam.gov/">SAM.gov registration</a></dt><dd>Details on request</dd></div>
-              <div><dt>CAGE</dt><dd class="status-badge pending">Pending</dd></div>
-              <div><dt>UEI</dt><dd class="status-badge pending">Pending</dd></div>
-              <div><dt>Broward County SBE</dt><dd class="status-badge pending">Pending</dd></div>
-              <div><dt>Broward County CBE</dt><dd class="status-badge pending">Pending</dd></div>
-              <div><dt>BCPS EDOC certification</dt><dd class="status-badge pending">Pending</dd></div>
-            </dl>
+            <h3>Vendor Documentation</h3>
+            <p>For solicitations or vendor onboarding, contact us to request applicable CAGE, UEI, and Broward County SBE/CBE documentation.</p>
             <a class="text-link" href="b2g.html">Government capability statement <span aria-hidden="true">↗</span></a>
           </div>
           <div class="capability">
@@ -194,7 +196,7 @@
               <option>Other</option>
             </select>
           </label>
-          <label>Estimated monthly volume<input name="monthlyVolume" maxlength="120" placeholder="e.g. 10 cases or one pallet"></label>
+          <label>Estimated monthly volume<input name="monthlyVolume" maxlength="120"></label>
           <fieldset class="full-width">
             <legend>Categories of interest</legend>
             <div class="categories">
@@ -205,9 +207,10 @@
               <label><input type="checkbox" name="categories" value="Facility maintenance / MRO"> Facility maintenance / MRO</label>
               <label><input type="checkbox" name="categories" value="Office supplies"> Office supplies</label>
               <label><input type="checkbox" name="categories" value="Bottled water"> Bottled water</label>
+              <label><input type="checkbox" name="categories" value="Reading Glasses / Optical"> Reading Glasses / Optical</label>
             </div>
           </fieldset>
-          <label class="full-width">Notes<textarea name="notes" rows="4" maxlength="1500" placeholder="Products, quantities, delivery area, or target dates"></textarea></label>
+          <label class="full-width">Notes<textarea name="notes" rows="4" maxlength="1500"></textarea></label>
         </div>
         <div class="form-actions">
           <button id="submit-request" class="button" type="submit" disabled>Send account request <span aria-hidden="true">↗</span></button>

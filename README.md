@@ -29,7 +29,7 @@ FormSubmit receives the account fields with categories as a comma-separated list
 ## Capability statements and downloads
 
 - `b2b.html`: commercial capability statement and quote-only product line card.
-- `b2g.html`: government capability statement, procurement references, and compliance placeholders.
+- `b2g.html`: government capability statement, procurement references, and vendor documentation inquiries.
 - `assets/`: downloadable capability sheet and one-page line card with their HTML sources. Keep the PDFs and website copy consistent.
 
 ## Publish and connect a domain
