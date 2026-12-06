@@ -18,6 +18,7 @@
     main { padding: .3in .48in; }
     .intro { margin-bottom: .23in; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .22in; margin-bottom: .22in; }
+    .details { margin-bottom: .22in; }
     .box { padding: .15in .16in; background: #eef2f4; }
     ul { padding-left: .16in; margin: 0; }
     ul li + li { margin-top: .05in; }
@@ -45,26 +46,25 @@
       <section class="box">
         <h2>Sourced on Request</h2>
         <ul>
-          <li>Medical and clinical PPE</li>
-          <li>Facility maintenance, repair, and operations (MRO) supplies</li>
+          <li>Medical Supplies &amp; PPE</li>
+          <li>Facility maintenance supplies</li>
           <li>Office supplies and bottled water</li>
         </ul>
       </section>
     </div>
-    <div class="grid">
-      <section>
-        <h2>Vendor Documentation</h2>
-        <p>For solicitations or vendor onboarding, contact us to request applicable CAGE, UEI, and Broward County SBE/CBE documentation.</p>
-      </section>
-      <section>
-        <h2>Request a Quote</h2>
-        <p>Share your product specifications, quantities, pack sizes, delivery location, and target date. For public-sector and prime contractor requests, include the agency and any country-of-origin or Trade Agreements Act (TAA) requirements.</p>
-      </section>
-    </div>
+    <h2 id="vendor-documentation" class="details">Vendor Documentation</h2>
+    <section class="details">
+      <h2>Request a Quote</h2>
+      <p>Share the products, quantities, pack sizes, delivery location, and target date. For agency and prime contractor quotes, also include the agency name, solicitation or contract number if available, and any country-of-origin or Trade Agreements Act requirements.</p>
+    </section>
     <footer>
       <p><strong>Cooper City, FL · Serving Broward County</strong></p>
       <p><a href="https://mcdsimporters-web.vercel.app/#quote">Wholesale account and quote inquiries</a> · MCDS Importers, Inc.</p>
     </footer>
   </main>
+  <script src="../config.js"></script>
+  <script>
+    document.getElementById("vendor-documentation").textContent = window.MCDS_CONFIG.vendorDocumentation;
+  </script>
 </body>
 </html>

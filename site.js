@@ -1,4 +1,4 @@
-const { contactEmail, contactPhone, streetAddress, formEndpoint } = window.MCDS_CONFIG;
+const { contactEmail, contactPhone, streetAddress, formEndpoint, vendorDocumentation } = window.MCDS_CONFIG;
 const menu = document.querySelector(".menu-button");
 const navigation = document.querySelector("#navigation");
 const mobile = window.matchMedia("(max-width: 799px)");
@@ -40,6 +40,9 @@ function linkContact(id, value, href) {
 linkContact("contact-email", contactEmail, `mailto:${contactEmail}`);
 const dialNumber = contactPhone.replace(/(?:;ext=|ext(?:ension)?\.?|x|#)\s*\d+\s*$/i, "").replace(/[^+\d]/g, "");
 linkContact("contact-phone", contactPhone, `tel:${dialNumber}`);
+const vendorHeadline = document.querySelector("[data-vendor-documentation]");
+if (vendorDocumentation && vendorHeadline) vendorHeadline.textContent = vendorDocumentation;
+
 const address = document.getElementById("contact-address");
 if (streetAddress?.trim() && address) {
   address.textContent = streetAddress;
@@ -90,11 +93,11 @@ function initAccountForm(form) {
     submitButton.disabled = false;
   }
 
-  function showEmailDraft(request) {
-    const subject = encodeURIComponent(`Wholesale account request: ${request.company}`);
-    const body = encodeURIComponent(fieldLabels.map(([key, label]) => {
+  function showEmailRequest(request) {
+    const subject = encodeURIComponent(`MCDS Importers request: ${request.company}`);
+    const body = encodeURIComponent(fieldLabels.flatMap(([key, label]) => {
       const value = key === "categories" ? request.categories.join(", ") : request[key];
-      return `${label}: ${value || "Not provided"}`;
+      return value ? [`${label}: ${value}`] : [];
     }).join("\r\n"));
     emailFallback.href = `mailto:${contactEmail}?subject=${subject}&body=${body}`;
     emailFallback.hidden = false;
@@ -118,8 +121,8 @@ function initAccountForm(form) {
     ]));
 
     if (!formEndpoint) {
-      showEmailDraft(request);
-      status.textContent = "Review and send your email draft. Nothing was sent from this page.";
+      showEmailRequest(request);
+      status.textContent = "Your request hasn’t been sent. Open it in your email app to review and send it.";
       emailFallback.click();
       return;
     }
@@ -127,7 +130,7 @@ function initAccountForm(form) {
     const payload = isFormSubmit ? {
       ...request,
       categories: request.categories.join(", "),
-      _subject: "MCDS Importers wholesale account request",
+      _subject: "MCDS Importers quote or wholesale account request",
       _template: "table",
       _honey: honeypot,
       _replyto: request.email,
@@ -151,9 +154,9 @@ function initAccountForm(form) {
       status.textContent = "Your request was sent.";
     } catch {
       status.textContent = contactEmail
-        ? "We couldn’t send your request online. Your entries are still here. Try again or review and send an email draft."
+        ? "We couldn’t send your request online. Your entries are still here. Try again or send your request by email."
         : "We couldn’t send your request. Your entries are still here; please try again.";
-      if (contactEmail) showEmailDraft(request);
+      if (contactEmail) showEmailRequest(request);
     } finally {
       submitButton.disabled = false;
     }
