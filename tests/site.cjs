@@ -14,16 +14,9 @@ async function loadImages(page) {
   })));
 }
 
-async function assertComplianceBadges(page) {
-  const badges = await page.locator(".status-list .status-badge").evaluateAll((items) =>
-    Object.fromEntries(items.map((item) => [item.previousElementSibling.textContent, item.textContent])));
-  assert.deepEqual(badges, {
-    CAGE: "Pending",
-    UEI: "Pending",
-    "Broward County SBE": "Pending",
-    "Broward County CBE": "Pending",
-    "BCPS EDOC certification": "Pending",
-  });
+async function assertVendorDocumentation(page) {
+  assert.ok(await page.getByRole("heading", { name: "Vendor Documentation" }).isVisible());
+  assert.ok(await page.getByText("For solicitations or vendor onboarding, contact us to request applicable CAGE, UEI, and Broward County SBE/CBE documentation.").isVisible());
 }
 
 test("catalog, contracting and request form in Chromium", async (t) => {
@@ -46,9 +39,9 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.ok(await page.locator("main img").evaluateAll((images) =>
         images.every((image) => image.currentSrc.endsWith(window.innerWidth >= 1000 && image.classList.contains("hero-image") ? "hero-warehouse.jpg" : "-768.jpg"))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-      assert.equal(await page.locator(".catalog-grid article").count(), 6);
+      assert.equal(await page.locator(".catalog-grid article").count(), 7);
       assert.equal(await page.locator("#contracting").getByRole("table").count(), 0);
-      await assertComplianceBadges(page);
+      await assertVendorDocumentation(page);
       assert.ok(await page.getByRole("button", { name: "Send account request" }).isEnabled());
       if (qaDir && width !== 360) {
         const viewportName = width === 1440 ? "desktop" : "mobile";
@@ -77,6 +70,12 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       await page.getByRole("link", { name: "Request a quote for medical and clinical PPE" }).click();
       assert.equal(new URL(page.url()).hash, "#quote");
       assert.ok(await page.getByRole("checkbox", { name: "Medical & clinical PPE" }).isChecked());
+      const optical = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Reading Glasses / Optical" }) });
+      assert.match(await optical.innerText(), /\+1\.00 to \+3\.50 diopters.*Case-pack quantities quoted on request/i);
+      assert.match(await optical.innerText(), /country-of-origin marking requirements/);
+      await optical.getByRole("link", { name: "Request a quote for reading glasses" }).click();
+      assert.equal(new URL(page.url()).hash, "#quote");
+      assert.ok(await page.getByRole("checkbox", { name: "Reading Glasses / Optical" }).isChecked());
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         page.getByRole("link", { name: /download the one-page pdf/i }).click(),
@@ -124,7 +123,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.ok(await page.getByRole("heading", { name: "Government Capability Statement" }).isVisible());
       assert.equal(await page.locator('nav [aria-current="page"]').textContent(), "Government");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
-      await assertComplianceBadges(page);
+      await assertVendorDocumentation(page);
       if (qaDir) await page.screenshot({ path: path.join(qaDir, `b2g-${width}.png`), fullPage: true });
       await page.getByRole("link", { name: "Browse supplies by category" }).click();
       assert.equal(new URL(page.url()).hash, "#catalog");
@@ -136,6 +135,23 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.deepEqual(errors, []);
     });
   }
+
+  await t.test("public pages and download sources omit internal status and task text", async (t) => {
+    const page = await browser.newPage({ baseURL });
+    t.after(() => page.close());
+    for (const file of ["./", "b2b.html", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html"]) {
+      const response = await page.request.get(file);
+      assert.equal(response.status(), 200, file);
+      const html = await response.text();
+      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon)\b|\bplaceholder\s*=|<!--/i, file);
+      if (file.startsWith("assets/")) {
+        assert.match(html, /Reading Glasses \/ Optical/, file);
+        assert.match(html, /\+1\.00 to \+3\.50 diopters/, file);
+        assert.match(html, /Wholesale case-pack quantities quoted on request/, file);
+        assert.match(html, /country-of-origin marking requirements/, file);
+      }
+    }
+  });
 
   await t.test("discovery URLs and the capability sheet use the canonical site URL", async (t) => {
     const page = await browser.newPage({ baseURL });
@@ -160,6 +176,28 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), pageUrl);
     }
     assert.ok((await pdf.body()).toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`));
+  });
+
+  await t.test("footer only shows configured contact details", async (t) => {
+    const page = await browser.newPage({ baseURL });
+    t.after(() => page.close());
+    const contact = { contactEmail: "", contactPhone: "", streetAddress: "", formEndpoint: "" };
+    await page.route("**/config.js", (route) => route.fulfill({
+      contentType: "application/javascript",
+      body: `window.MCDS_CONFIG = ${JSON.stringify(contact)};`,
+    }));
+    await page.goto("./");
+    for (const id of ["contact-email", "contact-phone", "contact-address"]) {
+      assert.ok(await page.locator(`#${id}`).isHidden(), id);
+    }
+    assert.equal(await page.locator("#form-status").innerText(), "");
+
+    Object.assign(contact, { contactEmail: "sales@example.test", contactPhone: "+1 (954) 555-0100", streetAddress: "123 Example St" });
+    await page.reload();
+    const footer = page.locator("footer");
+    assert.ok(await footer.getByRole("link", { name: contact.contactEmail }).isVisible());
+    assert.ok(await footer.getByRole("link", { name: contact.contactPhone }).isVisible());
+    assert.ok(await footer.getByText(contact.streetAddress).isVisible());
   });
 
   await t.test("phone links strip extensions from the dial number but still display them", async (t) => {

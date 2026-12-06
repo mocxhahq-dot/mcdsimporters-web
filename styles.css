@@ -91,13 +91,8 @@ h3 { font-size: 1.4rem; }
 .contracting { background: #edf1f3; }
 .contract-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
 .status-panel { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: clamp(1rem, 3vw, 2rem); }
-.status-list { margin: .85rem 0 0; }
-.status-list > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .7rem; padding-block: .65rem; border-top: 1px solid var(--line); }
-.status-list dt { font-size: .94rem; font-weight: 700; }
-.status-list dd { margin: 0; font-size: .84rem; color: var(--muted); }
-.status-list .status-badge { padding: .12rem .5rem; border: 1px solid var(--line); border-radius: 4px; background: #f5f7f8; font-weight: 650; }
-.status-list .pending { border-color: #f0dbc7; color: #673313; background: #fff1e4; }
-.status-list + .text-link { display: inline-block; margin-top: .65rem; }
+.contract-grid .status-panel p { margin-top: .75rem; color: var(--muted); }
+.contract-grid .status-panel .text-link { display: inline-block; margin-top: .65rem; }
 .capability { position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: end; min-height: 225px; border-radius: 8px; color: #fff; background: var(--navy); }
 .capability img, .capability::after { position: absolute; inset: 0; width: 100%; height: 100%; }
 .capability img { z-index: -2; object-fit: cover; object-position: center 47%; }
