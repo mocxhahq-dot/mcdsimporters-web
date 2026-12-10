@@ -16,7 +16,7 @@ async function loadImages(page) {
 
 async function assertVendorDocumentation(page) {
   const headline = await page.evaluate(() => window.MCDS_CONFIG.vendorDocumentation);
-  assert.match(headline, /Federal & Florida Vendor.*CAGE, UEI, and SBE\/CBE/);
+  assert.equal(headline, "Registered Federal & Florida Vendor — CAGE, UEI, and vendor registration documentation provided upon solicitation or vendor onboarding request.");
   assert.ok(await page.getByRole("heading", { name: headline, exact: true }).isVisible());
 }
 
@@ -38,7 +38,9 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       await loadImages(page);
       assert.equal(await page.locator("main img").count(), 8);
       assert.ok(await page.locator("main img").evaluateAll((images) =>
-        images.every((image) => image.currentSrc.endsWith(window.innerWidth >= 1000 && image.classList.contains("hero-image") ? "hero-warehouse.jpg" : "-768.jpg"))));
+        images.every((image) => image.currentSrc.endsWith(image.classList.contains("hero-image")
+          ? (window.innerWidth >= 1000 ? "/logistics.jpg" : "/logistics-768.jpg")
+          : "-768.jpg"))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(await page.locator(".catalog-grid article").count(), 7);
       assert.equal(await page.locator("#contracting").getByRole("table").count(), 0);
@@ -141,11 +143,15 @@ test("catalog, contracting and request form in Chromium", async (t) => {
   await t.test("public pages and download sources omit internal status and task text", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
-    for (const file of ["./", "b2b.html", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html"]) {
+    for (const file of ["./", "b2b.html", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html", "config.js"]) {
       const response = await page.request.get(file);
       assert.equal(response.status(), 200, file);
       const html = await response.text();
-      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft)\b|\bplaceholder\s*=|<!--/i, file);
+      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc)\b|\bplaceholder\s*=|<!--/i, file);
+      if (file !== "config.js") {
+        assert.match(html, /administrative office in Cooper City, Florida.*delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics \(3PL\) providers/, file);
+        assert.match(html, /no retail storefront or on-site warehousing/, file);
+      }
       if (file.startsWith("assets/")) {
         assert.match(html, />Medical Supplies</, file);
         assert.match(html, /Reading Glasses \/ Optical/, file);
@@ -165,7 +171,8 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     const canonical = new URL(await page.locator('link[rel="canonical"]').getAttribute("href"));
     assert.equal(canonical.protocol, "https:");
     assert.equal(await page.locator('meta[property="og:url"]').getAttribute("content"), canonical.href);
-    assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), new URL("assets/img/hero-warehouse.jpg", canonical).href);
+    assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), new URL("assets/img/logistics.jpg", canonical).href);
+    assert.equal(await page.locator('meta[property="og:image:alt"]').getAttribute("content"), "Illustration of a worker moving palletized supplies into a delivery truck");
     const [robots, sitemap, pdf] = await Promise.all([
       page.request.get("robots.txt"),
       page.request.get("sitemap.xml"),
