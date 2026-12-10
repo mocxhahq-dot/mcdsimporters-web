@@ -38,7 +38,9 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       await loadImages(page);
       assert.equal(await page.locator("main img").count(), 8);
       assert.ok(await page.locator("main img").evaluateAll((images) =>
-        images.every((image) => image.currentSrc.endsWith(window.innerWidth >= 1000 && image.classList.contains("hero-image") ? "hero-warehouse.jpg" : "-768.jpg"))));
+        images.every((image) => image.currentSrc.endsWith(image.classList.contains("hero-image")
+          ? (window.innerWidth >= 1000 ? "/logistics.jpg" : "/logistics-768.jpg")
+          : "-768.jpg"))));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(await page.locator(".catalog-grid article").count(), 7);
       assert.equal(await page.locator("#contracting").getByRole("table").count(), 0);
@@ -169,7 +171,8 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     const canonical = new URL(await page.locator('link[rel="canonical"]').getAttribute("href"));
     assert.equal(canonical.protocol, "https:");
     assert.equal(await page.locator('meta[property="og:url"]').getAttribute("content"), canonical.href);
-    assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), new URL("assets/img/hero-warehouse.jpg", canonical).href);
+    assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), new URL("assets/img/logistics.jpg", canonical).href);
+    assert.equal(await page.locator('meta[property="og:image:alt"]').getAttribute("content"), "Illustration of a worker moving palletized supplies into a delivery truck");
     const [robots, sitemap, pdf] = await Promise.all([
       page.request.get("robots.txt"),
       page.request.get("sitemap.xml"),
