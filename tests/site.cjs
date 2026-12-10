@@ -16,7 +16,7 @@ async function loadImages(page) {
 
 async function assertVendorDocumentation(page) {
   const headline = await page.evaluate(() => window.MCDS_CONFIG.vendorDocumentation);
-  assert.match(headline, /Federal & Florida Vendor.*CAGE, UEI, and SBE\/CBE/);
+  assert.equal(headline, "Registered Federal & Florida Vendor — CAGE, UEI, and vendor registration documentation provided upon solicitation or vendor onboarding request.");
   assert.ok(await page.getByRole("heading", { name: headline, exact: true }).isVisible());
 }
 
@@ -141,11 +141,15 @@ test("catalog, contracting and request form in Chromium", async (t) => {
   await t.test("public pages and download sources omit internal status and task text", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
-    for (const file of ["./", "b2b.html", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html"]) {
+    for (const file of ["./", "b2b.html", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html", "config.js"]) {
       const response = await page.request.get(file);
       assert.equal(response.status(), 200, file);
       const html = await response.text();
-      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft)\b|\bplaceholder\s*=|<!--/i, file);
+      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc)\b|\bplaceholder\s*=|<!--/i, file);
+      if (file !== "config.js") {
+        assert.match(html, /administrative office in Cooper City, Florida.*delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics \(3PL\) providers/, file);
+        assert.match(html, /no retail storefront or on-site warehousing/, file);
+      }
       if (file.startsWith("assets/")) {
         assert.match(html, />Medical Supplies</, file);
         assert.match(html, /Reading Glasses \/ Optical/, file);
