@@ -150,7 +150,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc)\b|\bplaceholder\s*=|<!--/i, file);
       if (file !== "config.js") {
         assert.match(html, /administrative office in Cooper City, Florida.*delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics \(3PL\) providers/, file);
-        assert.match(html, /no retail storefront or on-site warehousing/, file);
+        assert.ok(html.includes("From our administrative office in Cooper City, Florida, we coordinate all wholesale and commercial orders for delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics (3PL) providers. Our Cooper City office has no retail storefront or on-site warehousing."), file);
       }
       if (file.startsWith("assets/")) {
         assert.match(html, />Medical Supplies</, file);
@@ -173,10 +173,11 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     assert.equal(await page.locator('meta[property="og:url"]').getAttribute("content"), canonical.href);
     assert.equal(await page.locator('meta[property="og:image"]').getAttribute("content"), new URL("assets/img/logistics.jpg", canonical).href);
     assert.equal(await page.locator('meta[property="og:image:alt"]').getAttribute("content"), "Illustration of a worker moving palletized supplies into a delivery truck");
-    const [robots, sitemap, pdf] = await Promise.all([
+    const [robots, sitemap, capabilitySheet, lineCard] = await Promise.all([
       page.request.get("robots.txt"),
       page.request.get("sitemap.xml"),
       page.request.get("assets/mcds-capability-sheet.pdf"),
+      page.request.get("assets/mcds-line-card.pdf"),
     ]);
     assert.ok((await robots.text()).split(/\r?\n/).includes(`Sitemap: ${new URL("sitemap.xml", canonical).href}`));
     const sitemapText = await sitemap.text();
@@ -187,7 +188,9 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       await page.goto(destination);
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), pageUrl);
     }
-    assert.ok((await pdf.body()).toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`));
+    for (const pdf of [capabilitySheet, lineCard]) {
+      assert.ok((await pdf.body()).toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`), pdf.url());
+    }
   });
 
   await t.test("footer only shows configured contact details", async (t) => {
