@@ -16,7 +16,7 @@ async function loadImages(page) {
 
 async function assertVendorDocumentation(page) {
   const headline = await page.evaluate(() => window.MCDS_CONFIG.vendorDocumentation);
-  assert.equal(headline, "Registered Federal & Florida Vendor — CAGE, UEI, and vendor registration documentation provided upon solicitation or vendor onboarding request.");
+  assert.equal(headline, "Registered Federal & Florida Vendor — documentation provided upon solicitation or vendor onboarding request.");
   assert.ok(await page.getByRole("heading", { name: headline, exact: true }).isVisible());
 }
 
@@ -76,7 +76,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.ok(await page.getByRole("checkbox", { name: "Medical Supplies", exact: true }).isChecked());
       const optical = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Reading Glasses / Optical" }) });
       assert.match(await optical.innerText(), /\+1\.00 to \+3\.50 diopters.*Case-pack quantities quoted on request/i);
-      assert.match(await optical.innerText(), /country-of-origin marking requirements/);
+      await optical.getByText("+1.00 to +3.50 diopters. Wholesale case-pack quantities quoted on request.", { exact: true }).waitFor({ state: "visible" });
       await optical.getByRole("link", { name: "Request a quote for reading glasses" }).click();
       assert.equal(new URL(page.url()).hash, "#quote");
       assert.ok(await page.getByRole("checkbox", { name: "Reading Glasses / Optical" }).isChecked());
@@ -147,7 +147,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       const response = await page.request.get(file);
       assert.equal(response.status(), 200, file);
       const html = await response.text();
-      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc)\b|\bplaceholder\s*=|<!--/i, file);
+      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc|cage|uei|cfr|taa|far|sam|country[ -]of[ -]origin|trade agreements|buy american|bid codes?)\b|\bplaceholder\s*=|<!--/i, file);
       if (file !== "config.js") {
         assert.match(html, /administrative office in Cooper City, Florida.*delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics \(3PL\) providers/, file);
         assert.ok(html.includes("From our administrative office in Cooper City, Florida, we coordinate all wholesale and commercial orders for delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics (3PL) providers. Our Cooper City office has no retail storefront or on-site warehousing."), file);
@@ -157,7 +157,10 @@ test("catalog, contracting and request form in Chromium", async (t) => {
         assert.match(html, /Reading Glasses \/ Optical/, file);
         assert.match(html, /\+1\.00 to \+3\.50 diopters/, file);
         assert.match(html, /Wholesale case-pack quantities quoted on request/, file);
-        assert.match(html, /country-of-origin marking requirements/, file);
+        assert.ok(html.includes("+1.00 to +3.50 diopters. Wholesale case-pack quantities quoted on request."), file);
+      }
+      if (["./", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html"].includes(file)) {
+        assert.ok(html.includes("Share the products, quantities, pack sizes, delivery location, and target date. For institutional or contract quotes, include any solicitation details or delivery specifications."), file);
       }
     }
     await page.goto("assets/capability-sheet.html");
