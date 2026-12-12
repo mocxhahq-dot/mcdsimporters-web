@@ -6,6 +6,7 @@ const { chromium } = require("playwright");
 const baseURL = process.env.BASE_URL || "http://localhost:8000/";
 const reducedMotion = "reduce";
 const qaDir = process.env.QA_DIR;
+const configRequest = (url) => url.pathname.endsWith("/config.js");
 
 async function loadImages(page) {
   await page.locator("main img").evaluateAll((images) => Promise.all(images.map((image) => {
@@ -16,7 +17,7 @@ async function loadImages(page) {
 
 async function assertVendorDocumentation(page) {
   const headline = await page.evaluate(() => window.MCDS_CONFIG.vendorDocumentation);
-  assert.equal(headline, "Registered Federal & Florida Vendor — CAGE, UEI, and vendor registration documentation provided upon solicitation or vendor onboarding request.");
+  assert.equal(headline, "Registered Federal & Florida Vendor — documentation provided upon solicitation or vendor onboarding request.");
   assert.ok(await page.getByRole("heading", { name: headline, exact: true }).isVisible());
 }
 
@@ -76,7 +77,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       assert.ok(await page.getByRole("checkbox", { name: "Medical Supplies", exact: true }).isChecked());
       const optical = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Reading Glasses / Optical" }) });
       assert.match(await optical.innerText(), /\+1\.00 to \+3\.50 diopters.*Case-pack quantities quoted on request/i);
-      assert.match(await optical.innerText(), /country-of-origin marking requirements/);
+      await optical.getByText("+1.00 to +3.50 diopters. Wholesale case-pack quantities quoted on request.", { exact: true }).waitFor({ state: "visible" });
       await optical.getByRole("link", { name: "Request a quote for reading glasses" }).click();
       assert.equal(new URL(page.url()).hash, "#quote");
       assert.ok(await page.getByRole("checkbox", { name: "Reading Glasses / Optical" }).isChecked());
@@ -147,7 +148,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       const response = await page.request.get(file);
       assert.equal(response.status(), 200, file);
       const html = await response.text();
-      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc)\b|\bplaceholder\s*=|<!--/i, file);
+      assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc|cage|uei|cfr|taa|far|sam|country[ -]of[ -]origin|trade agreements|buy american|bid codes?)\b|\bplaceholder\s*=|<!--/i, file);
       if (file !== "config.js") {
         assert.match(html, /administrative office in Cooper City, Florida.*delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics \(3PL\) providers/, file);
         assert.ok(html.includes("From our administrative office in Cooper City, Florida, we coordinate all wholesale and commercial orders for delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics (3PL) providers. Our Cooper City office has no retail storefront or on-site warehousing."), file);
@@ -157,11 +158,45 @@ test("catalog, contracting and request form in Chromium", async (t) => {
         assert.match(html, /Reading Glasses \/ Optical/, file);
         assert.match(html, /\+1\.00 to \+3\.50 diopters/, file);
         assert.match(html, /Wholesale case-pack quantities quoted on request/, file);
-        assert.match(html, /country-of-origin marking requirements/, file);
+        assert.ok(html.includes("+1.00 to +3.50 diopters. Wholesale case-pack quantities quoted on request."), file);
+      }
+      if (["./", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html"].includes(file)) {
+        assert.ok(html.includes("Share the products, quantities, pack sizes, delivery location, and target date. For institutional or contract quotes, include any solicitation details or delivery specifications."), file);
       }
     }
     await page.goto("assets/capability-sheet.html");
     await assertVendorDocumentation(page);
+  });
+
+  await t.test("public pages use versioned shared assets and the same favicon", async (t) => {
+    const page = await browser.newPage({ baseURL });
+    t.after(() => page.close());
+    const siteAssets = ["styles.css", "config.js", "site.js"];
+    const versions = new Map();
+    for (const [file, expected] of [
+      ["./", siteAssets],
+      ["b2b.html", siteAssets],
+      ["b2g.html", siteAssets],
+      ["assets/capability-sheet.html", ["config.js"]],
+      ["assets/line-card.html", []],
+    ]) {
+      await page.goto(file);
+      const favicon = await page.locator('link[rel="icon"]').evaluate((icon) => icon.href);
+      assert.equal(favicon, new URL("assets/favicon.svg", baseURL).href);
+      const urls = await page.locator('script[src], link[rel="stylesheet"]').evaluateAll((assets) =>
+        assets.map((asset) => asset.src || asset.href));
+      assert.equal(urls.length, expected.length, file);
+      for (const [index, asset] of expected.entries()) {
+        const url = new URL(urls[index]);
+        const assetUrl = new URL(asset, baseURL);
+        assert.equal(url.origin + url.pathname, assetUrl.href);
+        const version = url.searchParams.get("v");
+        assert.match(version ?? "", /^\d+$/, asset);
+        if (versions.has(asset)) assert.equal(version, versions.get(asset), asset);
+        versions.set(asset, version);
+      }
+    }
+    assert.equal((await page.request.get("assets/favicon.svg")).status(), 200);
   });
 
   await t.test("discovery URLs and the capability sheet use the canonical site URL", async (t) => {
@@ -197,7 +232,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
     const contact = { contactEmail: "", contactPhone: "", streetAddress: "", formEndpoint: "" };
-    await page.route("**/config.js", (route) => route.fulfill({
+    await page.route(configRequest, (route) => route.fulfill({
       contentType: "application/javascript",
       body: `window.MCDS_CONFIG = ${JSON.stringify(contact)};`,
     }));
@@ -219,7 +254,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
     let contactPhone;
-    await page.route("**/config.js", (route) => route.fulfill({
+    await page.route(configRequest, (route) => route.fulfill({
       contentType: "application/javascript",
       body: `window.MCDS_CONFIG = ${JSON.stringify({ contactEmail: "", contactPhone, streetAddress: "", formEndpoint: "" })};`,
     }));
@@ -234,7 +269,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
   await t.test("endpoint validates fields, keeps failed requests and clears successful requests", async (t) => {
     const page = await browser.newPage({ baseURL, reducedMotion });
     t.after(() => page.close());
-    await page.route("**/config.js", (route) => route.fulfill({
+    await page.route(configRequest, (route) => route.fulfill({
       contentType: "application/javascript",
       body: 'window.MCDS_CONFIG = {contactEmail: "",contactPhone: "",streetAddress: "",formEndpoint: "./test-intake"};',
     }));
