@@ -6,6 +6,7 @@ const { chromium } = require("playwright");
 const baseURL = process.env.BASE_URL || "http://localhost:8000/";
 const reducedMotion = "reduce";
 const qaDir = process.env.QA_DIR;
+const configRequest = (url) => url.pathname.endsWith("/config.js");
 
 async function loadImages(page) {
   await page.locator("main img").evaluateAll((images) => Promise.all(images.map((image) => {
@@ -167,6 +168,37 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     await assertVendorDocumentation(page);
   });
 
+  await t.test("public pages use versioned shared assets and the same favicon", async (t) => {
+    const page = await browser.newPage({ baseURL });
+    t.after(() => page.close());
+    const siteAssets = ["styles.css", "config.js", "site.js"];
+    const versions = new Map();
+    for (const [file, expected] of [
+      ["./", siteAssets],
+      ["b2b.html", siteAssets],
+      ["b2g.html", siteAssets],
+      ["assets/capability-sheet.html", ["config.js"]],
+      ["assets/line-card.html", []],
+    ]) {
+      await page.goto(file);
+      const favicon = await page.locator('link[rel="icon"]').evaluate((icon) => icon.href);
+      assert.equal(favicon, new URL("assets/favicon.svg", baseURL).href);
+      const urls = await page.locator('script[src], link[rel="stylesheet"]').evaluateAll((assets) =>
+        assets.map((asset) => asset.src || asset.href));
+      assert.equal(urls.length, expected.length, file);
+      for (const [index, asset] of expected.entries()) {
+        const url = new URL(urls[index]);
+        const assetUrl = new URL(asset, baseURL);
+        assert.equal(url.origin + url.pathname, assetUrl.href);
+        const version = url.searchParams.get("v");
+        assert.match(version ?? "", /^\d+$/, asset);
+        if (versions.has(asset)) assert.equal(version, versions.get(asset), asset);
+        versions.set(asset, version);
+      }
+    }
+    assert.equal((await page.request.get("assets/favicon.svg")).status(), 200);
+  });
+
   await t.test("discovery URLs and the capability sheet use the canonical site URL", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
@@ -200,7 +232,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
     const contact = { contactEmail: "", contactPhone: "", streetAddress: "", formEndpoint: "" };
-    await page.route("**/config.js", (route) => route.fulfill({
+    await page.route(configRequest, (route) => route.fulfill({
       contentType: "application/javascript",
       body: `window.MCDS_CONFIG = ${JSON.stringify(contact)};`,
     }));
@@ -222,7 +254,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
     let contactPhone;
-    await page.route("**/config.js", (route) => route.fulfill({
+    await page.route(configRequest, (route) => route.fulfill({
       contentType: "application/javascript",
       body: `window.MCDS_CONFIG = ${JSON.stringify({ contactEmail: "", contactPhone, streetAddress: "", formEndpoint: "" })};`,
     }));
@@ -237,7 +269,7 @@ test("catalog, contracting and request form in Chromium", async (t) => {
   await t.test("endpoint validates fields, keeps failed requests and clears successful requests", async (t) => {
     const page = await browser.newPage({ baseURL, reducedMotion });
     t.after(() => page.close());
-    await page.route("**/config.js", (route) => route.fulfill({
+    await page.route(configRequest, (route) => route.fulfill({
       contentType: "application/javascript",
       body: 'window.MCDS_CONFIG = {contactEmail: "",contactPhone: "",streetAddress: "",formEndpoint: "./test-intake"};',
     }));

@@ -36,6 +36,8 @@ FormSubmit receives the account fields with categories as a comma-separated list
 
 Production runs on [Vercel](https://mcdsimporters-web.vercel.app/). Deploy the repository root as a static site (Framework Preset: **Other**, no build command, Output Directory: `.`). To connect a custom domain, add it in the Vercel project's **Settings → Domains** and follow the DNS instructions there.
 
+When changing `config.js`, `site.js`, or `styles.css`, bump the `?v=` value on all HTML references to the changed file so returning browsers request it under a new URL.
+
 GitHub Pages remains an alternative: choose **Deploy from a branch**, then **main** and **/ (root)**. Relative links support the project URL. For a custom domain on Pages, use the repository's Pages settings and follow GitHub's DNS instructions; GitHub can create a root `CNAME` file for the verified domain.
 
 When changing the production origin, update the absolute URLs in `index.html` (canonical URL and Open Graph URL/image), `b2b.html`, `b2g.html`, `sitemap.xml`, `robots.txt`, and both PDF source files. Publish `robots.txt` at the hostname root where supported; for GitHub Pages project URLs, submit the sitemap URL directly. Regenerate the PDFs when their sources change:
