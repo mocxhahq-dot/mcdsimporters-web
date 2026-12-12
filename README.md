@@ -53,7 +53,7 @@ google-chrome --headless --no-pdf-header-footer \
 
 ## Browser checks
 
-Start the local server, then run:
+Install Poppler (`pdftotext`) and start the local server, then run:
 
 ```sh
 npm install --no-save --package-lock=false playwright@1.48.2
@@ -63,4 +63,4 @@ npm test
 
 Set `BASE_URL` to verify a different site URL. Set `QA_DIR` to write desktop and mobile screenshots. With an installed Chrome, set `CHROME_PATH` to its executable instead of downloading Chromium.
 
-Photography is AI-generated and illustrative. The catalog is priced by quote only. Update contracting statuses only when verified, and keep the site and PDF consistent.
+The catalog is priced by quote only. Update contracting statuses only when verified, and keep the site and PDF consistent.

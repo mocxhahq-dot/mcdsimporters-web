@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium } = require("playwright");
@@ -7,6 +8,9 @@ const baseURL = process.env.BASE_URL || "http://localhost:8000/";
 const reducedMotion = "reduce";
 const qaDir = process.env.QA_DIR;
 const configRequest = (url) => url.pathname.endsWith("/config.js");
+const overviewCopy = "MCDS Importers, Inc. is a wholesale importer and commercial supply distributor specializing in janitorial supplies, food-service disposables, and institutional essentials. We serve schools, commercial accounts, public agencies, and prime contractors across South Florida.";
+const fulfillmentCopy = "From our South Florida administrative office, we coordinate all wholesale and commercial orders for direct delivery to client facilities—factory-direct, port-direct, or through third-party logistics (3PL) providers—with no retail storefront or on-site warehousing.";
+const imageryLabels = /\b(?:ai|artificial intelligence)\b/i;
 
 async function loadImages(page) {
   await page.locator("main img").evaluateAll((images) => Promise.all(images.map((image) => {
@@ -144,15 +148,29 @@ test("catalog, contracting and request form in Chromium", async (t) => {
   await t.test("public pages and download sources omit internal status and task text", async (t) => {
     const page = await browser.newPage({ baseURL });
     t.after(() => page.close());
-    for (const file of ["./", "b2b.html", "b2g.html", "assets/capability-sheet.html", "assets/line-card.html", "config.js"]) {
+    const cityLocators = {
+      "./": ['<p class="eyebrow">Wholesale supply <span aria-hidden="true">/</span> Cooper City, FL</p>', '<p>Administrative office: Cooper City, FL</p>'],
+      "b2b.html": ["<h2>Cooper City, FL</h2>"],
+      "b2g.html": ["<h2>Cooper City, FL</h2>"],
+      "assets/capability-sheet.html": ['<p class="meta">Est. 2006 · Direct importer · Cooper City, FL</p>', "<strong>Cooper City, FL · Serving Broward County</strong>"],
+      "assets/line-card.html": ["<p>Direct importer · Est. 2006 · Cooper City, FL</p>"],
+    };
+    for (const file of [...Object.keys(cityLocators), "config.js", "site.js", "styles.css"]) {
       const response = await page.request.get(file);
       assert.equal(response.status(), 200, file);
       const html = await response.text();
       assert.doesNotMatch(html, /\b(?:pending|readiness|todo|fixme|naics|nigp|miami|tbd|not listed|coming soon|backend|ops|draft|sbe|cbe|edoc|cage|uei|cfr|taa|far|sam|country[ -]of[ -]origin|trade agreements|buy american|bid codes?)\b|\bplaceholder\s*=|<!--/i, file);
-      if (file !== "config.js") {
-        assert.match(html, /administrative office in Cooper City, Florida.*delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics \(3PL\) providers/, file);
-        assert.ok(html.includes("From our administrative office in Cooper City, Florida, we coordinate all wholesale and commercial orders for delivery straight to client facilities: factory-direct, port-direct, or through third-party logistics (3PL) providers. Our Cooper City office has no retail storefront or on-site warehousing."), file);
+      assert.doesNotMatch(html, imageryLabels, file);
+      let withoutLocators = html;
+      if (Object.hasOwn(cityLocators, file)) {
+        assert.ok(html.includes(overviewCopy + "</p>"), file);
+        assert.ok(html.includes(fulfillmentCopy + "</p>"), file);
+        for (const locator of cityLocators[file]) {
+          assert.ok(html.includes(locator), file);
+          withoutLocators = withoutLocators.replace(locator, "");
+        }
       }
+      assert.doesNotMatch(withoutLocators, /\bCooper City\b/i, file);
       if (file.startsWith("assets/")) {
         assert.match(html, />Medical Supplies</, file);
         assert.match(html, /Reading Glasses \/ Optical/, file);
@@ -223,8 +241,22 @@ test("catalog, contracting and request form in Chromium", async (t) => {
       await page.goto(destination);
       assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), pageUrl);
     }
-    for (const pdf of [capabilitySheet, lineCard]) {
-      assert.ok((await pdf.body()).toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`), pdf.url());
+    for (const [pdf, locators] of [
+      [capabilitySheet, ["Est. 2006 · Direct importer · Cooper City, FL", "Cooper City, FL · Serving Broward County"]],
+      [lineCard, ["Direct importer · Est. 2006 · Cooper City, FL"]],
+    ]) {
+      const body = await pdf.body();
+      assert.ok(body.toString("latin1").includes(`/URI (${new URL("#quote", canonical).href})`), pdf.url());
+      const text = execFileSync("pdftotext", ["-raw", "-", "-"], { input: body, encoding: "utf8" }).replace(/\s+/g, " ");
+      assert.doesNotMatch(text, imageryLabels, pdf.url());
+      assert.ok(text.includes(overviewCopy), pdf.url());
+      assert.ok(text.includes(fulfillmentCopy), pdf.url());
+      let withoutLocators = text;
+      for (const locator of locators) {
+        assert.ok(text.includes(locator), pdf.url());
+        withoutLocators = withoutLocators.replace(locator, "");
+      }
+      assert.doesNotMatch(withoutLocators, /\bCooper City\b/i, pdf.url());
     }
   });
 

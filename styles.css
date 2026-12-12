@@ -76,7 +76,6 @@ h3 { font-size: 1.4rem; }
 .text-link:hover { text-decoration: underline; text-underline-offset: .22em; }
 .text-link span { margin-left: .2rem; }
 .fine-print { font-size: .83rem; color: var(--muted); }
-.catalog-grid + .fine-print { margin-top: .85rem; }
 .resource-links { display: flex; flex-wrap: wrap; gap: .65rem 1.5rem; margin-top: .9rem; }
 
 .statement-hero { background: var(--navy); color: #fff; padding-block: clamp(3.5rem, 8vw, 7rem); border-bottom: 4px solid var(--accent); }
